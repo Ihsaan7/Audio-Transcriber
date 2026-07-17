@@ -116,6 +116,7 @@ export async function processAndTranscribe(
       let chunkText = "";
       let attempts = 0;
       let success = false;
+      let lastErrorMsg = "";
       
       while (attempts < 3 && !success) {
         try {
@@ -132,16 +133,29 @@ export async function processAndTranscribe(
           });
           
           if (!res.ok) {
-            const errorText = await res.text();
-            throw new Error(`API Error: ${res.status} - ${errorText}`);
+            const rawText = await res.text();
+            // Try to extract structured error message from JSON response
+            let apiError = rawText;
+            try {
+              const parsed = JSON.parse(rawText);
+              if (parsed.error) apiError = parsed.error;
+            } catch { /* not JSON, use rawText as-is */ }
+            lastErrorMsg = `${res.status}: ${apiError}`;
+            // Fatal errors — no point retrying (config problem or auth)
+            if (res.status === 500 || res.status === 401 || res.status === 403) {
+              onError(`Transcription service error: ${apiError}`);
+              return;
+            }
+            throw new Error(lastErrorMsg);
           }
           
           chunkText = await res.text();
           success = true;
-        } catch (err) {
+        } catch (err: any) {
+          if (!lastErrorMsg) lastErrorMsg = err.message || "Network error";
           attempts++;
           if (attempts >= 3) {
-            chunkText = "[Yeh hissa transcribe nahi ho saka. Error aaya.]";
+            chunkText = `[Hissa ${i + 1} fail hua: ${lastErrorMsg}]`;
           } else {
             await new Promise(r => setTimeout(r, 2000 * attempts));
           }
