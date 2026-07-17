@@ -1,0 +1,13 @@
+{
+  "buildCommand": "pnpm --filter @workspace/urdu-transcriber run build",
+  "outputDirectory": "artifacts/urdu-transcriber/dist/public",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "functions": {
+    "api/transcribe.ts": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
